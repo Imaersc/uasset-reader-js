@@ -1,0 +1,20 @@
+{
+  "rootDirectory": "",
+  "defaultAssetCategory": "all",
+  "defaultDetail": "overview",
+  "visibleDetails": [
+    "overview",
+    "version",
+    "names",
+    "imports",
+    "exports",
+    "properties",
+    "references",
+    "registry",
+    "text",
+    "thumbnails",
+    "blueprint"
+  ],
+  "defaultDetailByAssetClass": {},
+  "defaultBinarySection": "summary"
+}

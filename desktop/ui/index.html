@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+    <title>UAsset Reader</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div><b>UAsset Reader</b><span data-i18n="subtitle"></span></div>
+        </div>
+        <div id="page-tabs" class="page-tabs" role="tablist">
+            <button type="button" id="library-tab" role="tab" aria-controls="library-page" aria-selected="true" data-i18n="library"></button>
+            <button type="button" id="inspection-tab" role="tab" aria-controls="inspection-page" aria-selected="false" tabindex="-1" data-i18n="inspectPackage"></button>
+        </div>
+        <div class="toolbar">
+            <button type="button" id="choose-file" class="primary" data-i18n="chooseFile"></button>
+            <details class="config">
+                <summary data-i18n="configuration"></summary>
+                <div class="config-menu">
+                    <button id="edit-config" type="button" data-i18n="editConfig"></button>
+                    <button id="reload-config" type="button" data-i18n="reloadConfig"></button>
+                    <small class="mono" id="config-path"></small>
+                </div>
+            </details>
+        </div>
+    </header>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <main class="workspace">
+        <div id="library-page" class="library-page" role="tabpanel" aria-labelledby="library-tab">
+            <aside class="navigation">
+                <nav class="library-sources" id="library-sources">
+                    <button type="button" id="scan-source" class="nav-item" aria-current="true">
+                        <span data-i18n="scanResults"></span><span class="nav-count" id="scan-total"></span>
+                    </button>
+                    <button type="button" id="history-source" class="nav-item" aria-current="false">
+                        <span data-i18n="history"></span><span class="nav-count" id="history-total"></span>
+                    </button>
+                </nav>
+                <section class="asset-categories" id="asset-categories" hidden>
+                    <h2 data-i18n="assetCategories"></h2>
+                    <nav id="categories"></nav>
+                </section>
+            </aside>
+            <section class="catalog" aria-labelledby="catalog-heading">
+                <div class="scan-tools" id="scan-tools">
+                    <div class="scan-location">
+                        <span class="secondary" data-i18n="scanLocation"></span>
+                        <div class="workspace-path mono" id="root" data-i18n="unscanned"></div>
+                    </div>
+                    <button type="button" id="choose-directory" data-i18n="chooseDirectory"></button>
+                    <button type="button" id="rescan" data-i18n="rescan" disabled></button>
+                </div>
+                <div class="panel-heading">
+                    <div>
+                        <h1 id="catalog-heading" data-i18n="scanResults"></h1>
+                        <span id="catalog-count" class="secondary"></span>
+                    </div>
+                    <input type="search" id="search" data-placeholder="search" autocomplete="off">
+                </div>
+                <div id="catalog-columns" class="catalog-columns" aria-hidden="true" hidden>
+                    <span data-i18n="fileName"></span>
+                    <span id="path-column" data-i18n="relativePath"></span>
+                    <span class="history-column" data-i18n="openedAt"></span>
+                </div>
+                <div id="asset-list" class="scroll asset-list"></div>
+                <div class="pagination" id="catalog-footer">
+                    <span id="scan-state" role="status"></span>
+                    <div class="page-controls" id="catalog-pages">
+                        <button type="button" id="assets-prev" data-label="previousPage">‹</button>
+                        <span id="asset-page" class="mono"></span>
+                        <button type="button" id="assets-next" data-label="nextPage">›</button>
+                    </div>
+                </div>
+            </section>
+        </div>
+        <div id="inspection-page" class="inspection-page summary-layout" role="tabpanel" aria-labelledby="inspection-tab" hidden>
+            <aside class="navigation">
+                <section>
+                    <h2 data-i18n="dataCategories"></h2>
+                    <nav id="details"></nav>
+                    <details id="technical-details" class="technical-details">
+                        <summary data-i18n="technicalDetails"></summary>
+                        <nav id="technical-nav"></nav>
+                        <button type="button" id="show-binary" class="nav-item" data-i18n="binary"></button>
+                    </details>
+                </section>
+            </aside>
+            <section class="inspection" aria-labelledby="active-title">
+                <div class="inspection-heading">
+                    <div class="active-title">
+                        <h2 id="active-title" data-i18n="information"></h2>
+                        <span id="active-type" class="type-label mono" hidden></span>
+                    </div>
+                    <div id="active-path" class="active-path mono"></div>
+                </div>
+                <div id="inspection-content" class="scroll inspection-content"></div>
+            </section>
+            <aside id="binary-panel" class="binary" aria-labelledby="binary-heading" hidden>
+                <div class="binary-heading">
+                    <h2 id="binary-heading" data-i18n="binary"></h2>
+                    <span class="mono type-label">HEX</span>
+                </div>
+                <div class="binary-tools">
+                    <label for="binary-section" class="secondary" data-i18n="binarySection"></label>
+                    <select id="binary-section" disabled></select>
+                    <div class="binary-range secondary mono" id="binary-range"></div>
+                    <form id="jump-form" class="jump-form">
+                        <input id="jump-offset" aria-label="Hex offset" placeholder="0x00000000" autocomplete="off" spellcheck="false">
+                        <button id="jump-button" type="submit" data-i18n="jump" disabled></button>
+                    </form>
+                </div>
+                <div class="hex-view scroll" id="hex-view"></div>
+                <div class="pagination binary-footer">
+                    <span id="hex-position" class="mono"></span>
+                    <div class="page-controls">
+                        <button type="button" id="hex-prev" data-label="previousPage" disabled>‹</button>
+                        <button type="button" id="hex-next" data-label="nextPage" disabled>›</button>
+                    </div>
+                </div>
+                <div class="legend">
+                    <span class="l-number" data-i18n="number"></span>
+                    <span class="l-string" data-i18n="string"></span>
+                    <span class="l-data" data-i18n="otherField"></span>
+                </div>
+            </aside>
+        </div>
+    </main>
+    <footer class="statusbar">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status" role="status" data-i18n="ready"></span>
+        <span class="status-engine" id="status-engine"></span>
+    </footer>
+</body>
+</html>

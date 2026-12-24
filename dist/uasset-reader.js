@@ -541,7 +541,7 @@
   /* eslint-enable */
 
 
-  /* global BigInt, DataView, EPackageFileTag, EUnrealEngineObjectUE4Version, EUnrealEngineObjectUE5Version, GatherableTextData, SourceSiteContexts, Uasset, Uint8Array */
+  /* global BigInt, DataView, EPackageFileTag, PackageFlags, EUnrealEngineObjectUE4Version, EUnrealEngineObjectUE5Version, GatherableTextData, SourceSiteContexts, Uasset, Uint8Array */
   /**
    * Main public entry point.
    *
@@ -911,6 +911,8 @@
     var count;
     /** @type {number} */
     var savedPackageHashStart;
+    /** @type {boolean} */
+    var filterEditorOnly;
 
     // Check file is uasset
     this.uasset.header.EPackageFileTag = this.uint32("EPackageFileTag");
@@ -1011,6 +1013,8 @@
     this.uasset.header.FolderName = this.fstring("FolderName");
 
     this.uasset.header.PackageFlags = this.uint32("PackageFlags");
+    /* eslint-disable-next-line no-bitwise */
+    filterEditorOnly = (this.uasset.header.PackageFlags & PackageFlags.PKG_FilterEditorOnly.value) !== 0;
 
     this.uasset.header.NameCount = this.int32("NameCount");
     this.uasset.header.NameOffset = this.int32("NameOffset");
@@ -1020,7 +1024,7 @@
       this.uasset.header.SoftObjectPathsOffset = this.uint32("SoftObjectPathsOffset");
     }
 
-    if (this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_PACKAGE_SUMMARY_LOCALIZATION_ID.value) {
+    if (!filterEditorOnly && this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_PACKAGE_SUMMARY_LOCALIZATION_ID.value) {
       this.uasset.header.LocalizationId = this.fstring("LocalizationId");
     }
 
@@ -1072,12 +1076,12 @@
       this.uasset.header.Guid = this.fguidString("Guid");
     }
 
-    if (this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_PACKAGE_OWNER.value) {
+    if (!filterEditorOnly && this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_PACKAGE_OWNER.value) {
       this.uasset.header.PersistentGuid = this.fguidString("PersistentGuid");
     }
 
     // eslint-disable-next-line stylistic/max-len
-    if (this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_PACKAGE_OWNER.value && this.uasset.header.FileVersionUE4 < EUnrealEngineObjectUE4Version.VER_UE4_NON_OUTER_PACKAGE_IMPORT.value) {
+    if (!filterEditorOnly && this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_PACKAGE_OWNER.value && this.uasset.header.FileVersionUE4 < EUnrealEngineObjectUE4Version.VER_UE4_NON_OUTER_PACKAGE_IMPORT.value) {
       this.uasset.header.OwnerPersistentGuid = this.fguidString("OwnerPersistentGuid");
     }
 
@@ -1122,7 +1126,9 @@
     count = this.uint32("AdditionalPackagesToCook Count");
     this.uasset.header.AdditionalPackagesToCook = [];
     if (count > 0) {
-      return new Error("AdditionalPackagesToCook has items");
+      for (idx = 0; idx < count; ++idx) {
+        this.uasset.header.AdditionalPackagesToCook.push(this.fstring("AdditionalPackagesToCook #" + idx));
+      }
     }
 
     /* eslint-disable-next-line no-magic-numbers */
@@ -1141,7 +1147,9 @@
       count = this.int32("ChunkIDs Count");
       this.uasset.header.ChunkIDs = [];
       if (count > 0) {
-        return new Error("ChunkIDs has items");
+        for (idx = 0; idx < count; ++idx) {
+          this.uasset.header.ChunkIDs.push(this.int32("ChunkID #" + idx));
+        }
       }
     } else if (this.uasset.header.FileVersionUE4 >= EUnrealEngineObjectUE4Version.VER_UE4_ADDED_CHUNKID_TO_ASSETDATA_AND_UPACKAGE.value) {
       this.uasset.header.ChunkID = this.int32("ChunkID");
@@ -1450,20 +1458,18 @@
   /**
    * Read Exports.
    *
-   * @function ReaderUasset#readExports
+   * @function ReaderUasset#readExportTable
    * @returns {undefined}
    * @private
    * @see https://github.com/EpicGames/UnrealEngine/blob/5.0/Engine/Source/Runtime/CoreUObject/Private/UObject/ObjectResource.cpp#L113
    * @todo Data are HERE, need to find how to read that
    */
   /* eslint-disable-next-line max-statements,max-lines-per-function */
-  ReaderUasset.prototype.readExports = function readExports() {
+  ReaderUasset.prototype.readExportTable = function readExportTable() {
     /** @type {number} */
     var idx = 0;
     /** @type {number} */
     var count;
-    /** @type {number} */
-    var nodeNameRef;
     /** @type {number} */
     var classIndex;
     /** @type {number} */
@@ -1512,8 +1518,6 @@
     var scriptSerializationStartOffset = 0;
     /** @type {bigint} */
     var scriptSerializationStopOffset = 0;
-    /** @type {number} */
-    var serialDataEnd;
 
     this.currentIdx = this.uasset.header.ExportOffset;
 
@@ -1575,7 +1579,8 @@
         createBeforeCreateDependencies = this.int32("Export #" + (idx + 1) + ": createBeforeCreateDependencies");
       }
 
-      if (this.uasset.header.FileVersionUE5 >= EUnrealEngineObjectUE5Version.VER_UE5_SCRIPT_SERIALIZATION_OFFSET.value) {
+      // eslint-disable-next-line no-bitwise, stylistic/max-len
+      if ((this.uasset.header.PackageFlags & PackageFlags.PKG_UnversionedProperties.value) === 0 && this.uasset.header.FileVersionUE5 >= EUnrealEngineObjectUE5Version.VER_UE5_SCRIPT_SERIALIZATION_OFFSET.value) {
         scriptSerializationStartOffset = this.int64("Export #" + (idx + 1) + ": scriptSerializationStartOffset");
         scriptSerializationStopOffset = this.int64("Export #" + (idx + 1) + ": scriptSerializationStopOffset");
       }
@@ -1608,6 +1613,22 @@
         data: []
       });
     }
+  };
+
+  /**
+   * Inspect the inline payloads of the export table.
+   *
+   * @function ReaderUasset#readExports
+   * @returns {undefined}
+   * @private
+   */
+  ReaderUasset.prototype.readExports = function readExports() {
+    var idx;
+    var count = this.uasset.header.ExportCount;
+    var nodeNameRef;
+    var serialDataEnd;
+
+    this.readExportTable();
 
     for (idx = 0; idx < count; ++idx) {
       if (this.uasset.exports[idx].serialSize <= 0) {

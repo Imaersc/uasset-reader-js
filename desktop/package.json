@@ -1,0 +1,39 @@
+{
+  "name": "uasset-reader-desktop",
+  "version": "1.3.2",
+  "description": "Local Unreal package explorer",
+  "author": "Uasset Reader contributors",
+  "private": true,
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:exe": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.blueprintue.uassetreader.desktop",
+    "productName": "UAsset Reader",
+    "artifactName": "UAssetReader.exe",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "*.cjs",
+      "default-config.json",
+      "ui/**",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "../dist/uasset-reader.js", "to": "uasset-reader.js" },
+      { "from": "../LICENSE", "to": "LICENSE.uasset-reader.txt" }
+    ],
+    "win": {
+      "icon": "ui/app.png",
+      "signExecutable": false
+    }
+  }
+}

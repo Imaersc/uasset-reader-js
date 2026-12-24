@@ -21,3 +21,7 @@ This method read each byte to extract data from current `.uasset` file.
 `npm run jsdoc` or `docker buildx bake jsdoc` to generate documentation  
 `npm run eslint` or `docker buildx bake lint` to run eslint  
 `npm run eslint:fix` to run eslint and fix files
+
+## Windows desktop app
+
+See the [desktop guide](desktop/README.md) for the local package explorer, configuration, and portable executable build.
