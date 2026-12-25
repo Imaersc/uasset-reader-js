@@ -21,8 +21,6 @@ const buildCandidates = [
     ["Engine", "Build", "Build.version"]
 ];
 const pageSize = 70;
-let catalog = { root: "", entries: [], counts: {}, problems: 0, engine: null };
-let lastSearch;
 
 function findEngine(root) {
     let directory = root;
@@ -50,6 +48,13 @@ function findEngine(root) {
     }
 }
 
+function resolveAsset(file, category) {
+    if (typeof file !== "string" || !path.isAbsolute(file) || !packagePattern.test(file)) {
+        throw new Error("Select a .uasset or .umap file.");
+    }
+    return { path: file, category, engine: findEngine(path.dirname(file)) };
+}
+
 function classify(relative, name) {
     if (/\.umap$/i.test(name)) {
         return "maps";
@@ -68,99 +73,106 @@ function classify(relative, name) {
     return "other";
 }
 
-function scan(directory, progress) {
-    const root = fs.realpathSync(directory);
-    const engine = findEngine(root);
-    const entries = [];
-    const counts = Object.fromEntries(categories.map(function item(id) { return [id, 0]; }));
-    const pending = [""];
-    let problems = 0;
-    let lastUpdate = Date.now();
-
-    while (pending.length) {
-        const relative = pending.pop();
-        let children;
-        try {
-            children = fs.readdirSync(path.join(root, relative), { withFileTypes: true });
-        } catch (error) {
-            if (!relative) {
-                throw error;
-            }
-            problems += 1;
-            continue;
-        }
-        for (const child of children) {
-            const file = path.join(relative, child.name);
-            if (child.isDirectory()) {
-                pending.push(file);
-            } else if (child.isFile() && packagePattern.test(child.name)) {
-                const key = file.toLowerCase();
-                const category = classify(key, child.name.toLowerCase());
-                entries.push({ file, key, name: child.name, category });
-                counts[category] += 1;
-            }
-        }
-        if (Date.now() - lastUpdate > 300) {
-            progress(entries.length);
-            lastUpdate = Date.now();
-        }
+class Catalog {
+    constructor() {
+        this.catalog = { root: "", entries: [] };
+        this.lastSearch = undefined;
     }
-    entries.sort(function byPath(a, b) { return a.key < b.key ? -1 : Number(a.key > b.key); });
-    counts.all = entries.length;
-    catalog = { root, entries, counts, engine, problems };
-    lastSearch = undefined;
-    return { root, counts, engine, problems };
-}
 
-function search(query, category, page) {
-    const phrase = query.trim().toLowerCase().replaceAll("/", "\\");
-    if (lastSearch?.phrase !== phrase || lastSearch.category !== category) {
-        const words = phrase.split(/\s+/).filter(Boolean);
-        const matches = !words.length && category === "all" ? catalog.entries : catalog.entries.filter(function matchesQuery(entry) {
-            return (category === "all" || category === entry.category) && words.every(function contains(word) {
-                return entry.key.includes(word);
+    scan(directory, progress) {
+        const root = fs.realpathSync(directory);
+        const engine = findEngine(root);
+        const entries = [];
+        const counts = Object.fromEntries(categories.map(function item(id) { return [id, 0]; }));
+        const pending = [""];
+        let problems = 0;
+        let lastUpdate = Date.now();
+
+        while (pending.length) {
+            const relative = pending.pop();
+            let children;
+            try {
+                children = fs.readdirSync(path.join(root, relative), { withFileTypes: true });
+            } catch (error) {
+                if (!relative) {
+                    throw error;
+                }
+                problems += 1;
+                continue;
+            }
+            for (const child of children) {
+                const file = path.join(relative, child.name);
+                if (child.isDirectory()) {
+                    pending.push(file);
+                } else if (child.isFile() && packagePattern.test(child.name)) {
+                    const key = file.toLowerCase();
+                    const category = classify(key, child.name.toLowerCase());
+                    entries.push({ file, key, name: child.name, category });
+                    counts[category] += 1;
+                }
+            }
+            if (Date.now() - lastUpdate > 300) {
+                progress?.(entries.length);
+                lastUpdate = Date.now();
+            }
+        }
+        entries.sort(function byPath(a, b) { return a.key < b.key ? -1 : Number(a.key > b.key); });
+        counts.all = entries.length;
+        this.catalog = { root, entries };
+        this.lastSearch = undefined;
+        return { root, counts, engine, problems };
+    }
+
+    search(query, category, page) {
+        const phrase = query.trim().toLowerCase().replaceAll("/", "\\");
+        if (this.lastSearch?.phrase !== phrase || this.lastSearch.category !== category) {
+            const words = phrase.split(/\s+/).filter(Boolean);
+            const matches = !words.length && category === "all" ? this.catalog.entries : this.catalog.entries.filter(function matchesQuery(entry) {
+                return (category === "all" || category === entry.category) && words.every(function contains(word) {
+                    return entry.key.includes(word);
+                });
             });
-        });
-        lastSearch = { phrase, category, matches };
-    }
-    const matches = lastSearch.matches;
-    const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
-    const current = Math.max(0, Math.min(Math.trunc(page) || 0, pageCount - 1));
-    const items = matches.slice(current * pageSize, (current + 1) * pageSize).map(function toItem(entry) {
-        return { file: entry.file, name: entry.name, category: entry.category };
-    });
-    return { items, page: current, pageCount, total: matches.length };
-}
-
-function locate(file) {
-    const key = file.toLowerCase();
-    let start = 0;
-    let end = catalog.entries.length;
-    while (start < end) {
-        const mid = Math.floor((start + end) / 2);
-        if (catalog.entries[mid].key < key) {
-            start = mid + 1;
-        } else {
-            end = mid;
+            this.lastSearch = { phrase, category, matches };
         }
+        const matches = this.lastSearch.matches;
+        const pageCount = Math.max(1, Math.ceil(matches.length / pageSize));
+        const current = Math.max(0, Math.min(Math.trunc(page) || 0, pageCount - 1));
+        const items = matches.slice(current * pageSize, (current + 1) * pageSize).map(function toItem(entry) {
+            return { file: entry.file, name: entry.name, category: entry.category };
+        });
+        return { items, page: current, pageCount, total: matches.length };
     }
-    const entry = catalog.entries[start];
-    if (entry?.key !== key) {
-        throw new Error("The asset is absent from the current scan.");
+
+    locate(file) {
+        const key = file.toLowerCase();
+        let start = 0;
+        let end = this.catalog.entries.length;
+        while (start < end) {
+            const mid = Math.floor((start + end) / 2);
+            if (this.catalog.entries[mid].key < key) {
+                start = mid + 1;
+            } else {
+                end = mid;
+            }
+        }
+        const entry = this.catalog.entries[start];
+        if (entry?.key !== key) {
+            throw new Error("The asset is absent from the current scan.");
+        }
+        return resolveAsset(path.join(this.catalog.root, entry.file), entry.category);
     }
-    return { path: path.join(catalog.root, entry.file), category: entry.category, engine: catalog.engine };
 }
 
-function onRequest(message) {
+function onRequest(catalog, message) {
     const { id, method, args } = message;
     try {
         let result;
         if (method === "scan") {
-            result = scan(args[0], function report(count) { parentPort.postMessage({ progress: count }); });
+            result = catalog.scan(args[0], function report(count) { parentPort.postMessage({ progress: count }); });
         } else if (method === "search") {
-            result = search(...args);
+            result = catalog.search(...args);
         } else if (method === "locate") {
-            result = locate(...args);
+            result = catalog.locate(...args);
         } else {
             throw new Error("Unknown catalog request.");
         }
@@ -170,7 +182,7 @@ function onRequest(message) {
     }
 }
 
-if (parentPort) {
-    parentPort.on("message", onRequest);
+if (parentPort && require.main === module) {
+    parentPort.on("message", onRequest.bind(null, new Catalog()));
 }
-module.exports = { categories, findEngine };
+module.exports = { Catalog, categories, packagePattern, resolveAsset };

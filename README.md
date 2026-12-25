@@ -22,6 +22,6 @@ This method read each byte to extract data from current `.uasset` file.
 `npm run eslint` or `docker buildx bake lint` to run eslint  
 `npm run eslint:fix` to run eslint and fix files
 
-## Windows desktop app
+## Windows desktop, CLI, and MCP
 
-See the [desktop guide](desktop/README.md) for the local package explorer, configuration, and portable executable build.
+The single portable Windows executable provides a desktop interface, CLI commands, and an MCP server. See the [user guide](desktop/portable/README.md) for usage and the [desktop guide](desktop/README.md) for source builds.

@@ -583,10 +583,8 @@ function renderOverview(data) {
     const cards = node("div", "cards");
     cards.append(card(t("assetClass"), asset.assetClass?.name ?? t("unknown")));
     cards.append(card(t("packageSize"), sizeLabel(asset.file.size), formatter.format(asset.file.size) + " B"));
-    const others = Object.values(asset.files).length - 1;
-    if (others > 0) {
-        const total = Object.values(asset.files).reduce(function sum(bytes, file) { return bytes + file.size; }, 0);
-        cards.append(card(t("packageTotalSize"), sizeLabel(total), formatter.format(total) + " B"));
+    if (Object.keys(asset.files).length > 1) {
+        cards.append(card(t("packageTotalSize"), sizeLabel(asset.totalSize), formatter.format(asset.totalSize) + " B"));
     }
     const mesh = data.staticMesh;
     if (mesh) {

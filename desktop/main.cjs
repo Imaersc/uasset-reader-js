@@ -3,8 +3,8 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { Worker } = require("node:worker_threads");
-const { categories, findEngine } = require("./catalog.cjs");
-const { OpenHistory, packagePattern } = require("./history.cjs");
+const { categories, resolveAsset } = require("./catalog.cjs");
+const { OpenHistory } = require("./history.cjs");
 const defaults = require("./default-config.json");
 const strings = require("./ui/zh-CN.json");
 
@@ -171,15 +171,9 @@ async function inspectPackage(event, target, indexed) {
     if (indexed && !catalog) {
         throw new Error("The scan is no longer available.");
     }
-    const asset = indexed ? await catalog.call("locate", target) : { path: target };
+    const asset = indexed ? await catalog.call("locate", target) : resolveAsset(target);
     if (request !== selectionRequest) {
         throw new Error("A newer asset was selected.");
-    }
-    if (!path.isAbsolute(asset.path) || !packagePattern.test(asset.path)) {
-        throw new Error("Select a .uasset or .umap file.");
-    }
-    if (!indexed) {
-        asset.engine = findEngine(path.dirname(asset.path));
     }
     inspector?.stop();
     inspector = new WorkerClient("inspect.cjs", { parserPath });

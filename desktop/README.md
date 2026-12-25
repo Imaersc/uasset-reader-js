@@ -34,13 +34,20 @@
 
 若希望自动扫描剑网 3 的资源目录，可把 **rootDirectory** 设为 **"E:\\JX3_UE\\Product\\JX3Client\\Content\\data"**。Windows JSON 路径中的反斜杠需写成两个。
 
+## 命令行与 MCP
+
+便携版使用同一个 **UAssetReader.exe**。无参数启动桌面界面，`inspect`、`hex`、`scan` 执行命令行操作，`mcp` 启动本地 MCP 服务。命令示例与客户端配置见[发布版用户指南](portable/README.md)。
+
 ## 从源码构建
 
-在 **uasset-reader-js** 仓库根目录执行以下命令。
+在 Windows x64 上安装 Go 1.23 或以上版本和仓库要求的 Node.js 后，在仓库根目录执行以下命令。
 
     npm ci
     npm run build
     npm ci --prefix desktop
+    npm ci --prefix desktop/tools
     npm run build:exe --prefix desktop
 
-默认生成 **desktop/release/UAssetReader.exe**。该项目使用原有 JavaScript 解析库和 Electron 桌面外壳。
+发布文件为 **desktop/release/UAssetReader.exe** 和 **desktop/release/README.md**。exe 内置共享的 Electron 运行时，用户运行时无需安装 Node.js 或 Go。
+
+开发时可运行 `npm start --prefix desktop` 启动桌面界面，或运行 `node desktop/tools/cli.mjs --help` 使用命令入口。

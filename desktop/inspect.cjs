@@ -344,8 +344,9 @@ class Inspector {
             text: this.data.gatherableTextData.length,
             thumbnails: this.data.thumbnails.Index.length
         };
+        const totalSize = Object.values(this.files).reduce(function sum(bytes, file) { return bytes + file.size; }, 0);
         return {
-            file: main, files: this.files, category: this.asset.category, versions, assetClass: this.assetClass, counts,
+            file: main, files: this.files, totalSize, category: this.asset.category, versions, assetClass: this.assetClass, counts,
             sections: this.sections, diagnostics: this.diagnostics
         };
     }
@@ -770,7 +771,7 @@ function onRequest(message) {
     }
 }
 
-if (parentPort) {
+if (parentPort && require.main === module) {
     parentPort.on("message", onRequest);
 }
 module.exports = { Inspector, json };

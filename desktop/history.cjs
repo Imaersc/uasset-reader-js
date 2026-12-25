@@ -1,8 +1,8 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { packagePattern } = require("./catalog.cjs");
 
 const limit = 100;
-const packagePattern = /\.(uasset|umap)$/i;
 
 function key(file) {
     const normalized = path.normalize(file);
@@ -84,4 +84,4 @@ class OpenHistory {
     }
 }
 
-module.exports = { OpenHistory, packagePattern };
+module.exports = { OpenHistory };

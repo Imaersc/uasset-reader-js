@@ -8,16 +8,16 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "build:exe": "electron-builder --win portable --x64"
+    "build:exe": "node tools/build-exe.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "resedit": "1.7.2"
   },
   "build": {
     "appId": "com.blueprintue.uassetreader.desktop",
     "productName": "UAsset Reader",
-    "artifactName": "UAssetReader.exe",
     "directories": {
       "output": "release"
     },
